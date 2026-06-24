@@ -2646,9 +2646,20 @@ export class ClaudeAcpAgent {
           updatedInput: toolInput,
         };
       } else {
+        // Fold the client-supplied rejection reason (Zed sends it via the
+        // permission outcome's `_meta`) into the deny message. The SDK turns
+        // this message into the model-facing tool_result, matching standalone
+        // agents' deny-with-reason behavior.
+        const reason = (
+          response.outcome as unknown as
+            | { _meta?: { rejectionReason?: string } }
+            | undefined
+        )?._meta?.rejectionReason;
         return {
           behavior: "deny",
-          message: "User refused permission to run tool",
+          message: reason
+            ? `User refused permission to run tool. Reason: ${reason}`
+            : "User refused permission to run tool",
         };
       }
     };
