@@ -2626,11 +2626,22 @@ export class ClaudeAcpAgent {
         response.outcome?.outcome === "selected" &&
         (response.outcome.optionId === "allow" || response.outcome.optionId === "allow_always")
       ) {
+        // Zed carries an edited command in the selected outcome's `_meta` when
+        // the user modified a Bash command in the approval card before allowing
+        // it. Run the edit instead of the command the model proposed; the SDK
+        // surfaces `updatedInput` to the model, so it sees the command that ran.
+        const updatedCommand = (
+          response.outcome as unknown as { _meta?: { updatedCommand?: string } } | undefined
+        )?._meta?.updatedCommand;
+        const updatedInput =
+          updatedCommand && toolName === "Bash" && toolInput && typeof toolInput === "object"
+            ? { ...(toolInput as Record<string, unknown>), command: updatedCommand }
+            : toolInput;
         // If Claude Code has suggestions, it will update their settings already
         if (response.outcome.optionId === "allow_always") {
           return {
             behavior: "allow",
-            updatedInput: toolInput,
+            updatedInput,
             updatedPermissions: suggestions ?? [
               {
                 type: "addRules",
@@ -2643,7 +2654,7 @@ export class ClaudeAcpAgent {
         }
         return {
           behavior: "allow",
-          updatedInput: toolInput,
+          updatedInput,
         };
       } else {
         return {
